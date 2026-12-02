@@ -1,0 +1,8 @@
+# Рядки, які install.sh додає до .gitignore репозиторію ОП
+raw_docs/
+build/
+__pycache__/
+.pytest_cache/
+.pio/
+node_modules/
+~$*

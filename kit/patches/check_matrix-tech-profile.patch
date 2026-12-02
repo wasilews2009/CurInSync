@@ -1,0 +1,41 @@
+--- a/scripts/check_matrix.py	2026-12-02 15:18:47.508525396 +0000
++++ b/scripts/check_matrix.py	2026-12-02 15:18:47.527533823 +0000
+@@ -25,8 +25,11 @@
+ HOUR_PARTS = ("lectures", "practicals", "seminars", "labs", "self_study")
+ LIST_FIELDS = (
+     "prerequisites", "corequisites", "postrequisites",
+-    "program_learning_outcomes", "competencies", "tech_stack",
++    "program_learning_outcomes", "competencies",
+ )
++# Технологічний профіль (ТЗ CurInSync, розд. 4): елемент — рядок «Назва» або словник
++# {name, version, role[, eol, source]}; industry_benchmarks — необов'язковий список того ж формату.
++PROFILE_FIELDS = ("tech_stack", "industry_benchmarks")
+ 
+ 
+ class UniqueKeyLoader(yaml.SafeLoader):
+@@ -151,6 +154,25 @@
+                 meta[field] = []
+             elif len(value) != len(set(value)):
+                 self.err(rel, f"{field} містить повтори")
++        for field in PROFILE_FIELDS:
++            value = meta.get(field, [])
++            if not isinstance(value, list):
++                self.err(rel, f"{field} має бути списком")
++                meta[field] = []
++                continue
++            names = []
++            for item in value:
++                if isinstance(item, str):
++                    names.append(item)
++                elif isinstance(item, dict) and isinstance(item.get("name"), str):
++                    names.append(item["name"])
++                    extra = set(item) - {"name", "version", "role", "eol", "source", "notes"}
++                    if extra:
++                        self.err(rel, f"{field}: невідомі поля {sorted(extra)} у {item['name']}")
++                else:
++                    self.err(rel, f"{field}: елемент має бути рядком або словником з name")
++            if len(names) != len(set(names)):
++                self.err(rel, f"{field} містить повтори")
+         credits = meta.get("credits_ects")
+         if not is_int(credits) or credits <= 0:
+             self.err(rel, "credits_ects має бути додатним цілим числом")

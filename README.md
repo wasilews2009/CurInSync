@@ -1,71 +1,81 @@
 # CurInSync — Curriculum-to-Industry Sync
 
-Автоматизована система синхронізації освітніх програм (ОП) та робочих програм навчальних дисциплін (РПНД)
-із вимогами індустрії та стандартів освіти в парадигмі **Education-as-Code**.
+Набір інструментів, що перетворює репозиторій освітньої програми (ОП) у парадигмі **Education-as-Code**
+на систему, яка сама перевіряє цілісність ОП, щомісяця пропонує оновлення змісту дисциплін
+відповідно до індустрії та верстає офіційні PDF робочих програм.
 
-Цей репозиторій містить **пілотний монорепозиторій** освітньо-професійної програми
-«Комп’ютерні науки, робототехніка та 3D друк» (фаховий молодший бакалавр, F3 «Комп’ютерні науки», 180 ЄКТС)
-Полтавського фахового коледжу ПУЕТ та НН центру «STEAM-Хаб». Цільовий репозиторій пілоту —
-[`steamhubpuet/op-F3-cs_robotics_3d`](https://github.com/steamhubpuet/op-F3-cs_robotics_3d); див.
-[docs/ORG_SETUP.md](docs/ORG_SETUP.md), як перенести вміст.
+**Дані ОП тут не зберігаються.** Джерелом істини є репозиторій програми, у пілоті —
+[`steamhubpuet/op-F3-cs_robotics_3d`](https://github.com/steamhubpuet/op-F3-cs_robotics_3d)
+(«Комп’ютерні науки, робототехніка та 3D друк», ФМБ, 180 ЄКТС): `program_passport.yaml`,
+`matrix_competencies.csv`, `courses/**/syllabus.md`, `MIGRATION_NOTES.md`, `scripts/check_matrix.py`, `CLAUDE.md`.
+CurInSync пристосовано саме до цієї схеми; аналіз — у [docs/ANALYSIS.md](docs/ANALYSIS.md).
 
 ## Як це працює
 
 ```text
- raw_docs/ (.docx, локально)            щомісяця / вручну
-        │ scripts/migrate_rpnd.py               │
-        ▼                                       ▼
- courses/**/syllabus.md  ◄──── PR ──── curriculum-sync.yml (Claude Code / Codex, CLAUDE.md)
- program_passport.yaml          │
+ courses/**/syllabus.md ◄── PR ── curriculum-sync.yml   (щомісяця 1-го о 06:00 UTC або вручну;
+ program_passport.yaml          │                         Claude Code / Codex за CLAUDE.md)
  matrix_competencies.csv        ▼
-                       validate-program.yml ── check_matrix.py + автотести labs/
-                                │  рев'ю CODEOWNERS (викладач, гарант ОП)
-                                ▼ merge у main
-                       build-official-pdfs.yml ── Pandoc + Typst ── PDF (артефакт + Release)
+                     validate-program.yml
+                       ├ scripts/check_matrix.py    (власний валідатор ОП: кредити, години, ПРН, пререквізити)
+                       ├ scripts/check_structure.py (захищені поля змінено лише з [ALLOW-STRUCTURE-CHANGE] від гаранта)
+                       └ scripts/run_lab_tests.py   (pytest / PlatformIO / npm / CMake у змінених дисциплінах)
+                                │  рев'ю CODEOWNERS → merge у main
+                                ▼
+                     build-official-pdfs.yml ── Pandoc + Typst ── PDF РПНД (артефакт + Release)
 ```
 
-## Структура
+## Склад набору
 
-| Шлях | Призначення |
-|---|---|
-| [`CLAUDE.md`](CLAUDE.md), [`AGENTS.md`](AGENTS.md) | Конституція AI-агента та жорсткі обмеження (`[ALLOW-STRUCTURE-CHANGE]`) |
-| [`program_passport.yaml`](program_passport.yaml) | Паспорт ОП: рівень, спеціальність, кредити, ІК/ЗК/СК, ПРН, перелік компонентів |
-| [`matrix_competencies.csv`](matrix_competencies.csv) | Матриця компетентностей і ПРН × освітні компоненти |
-| `courses/mandatory/ok-NN-*/` | 35 обов’язкових компонентів (ОК01–ОК35): `syllabus.md`, `labs/`, `tests/` |
-| `courses/elective/vk-NN-*/` | Вибіркові дисципліни (ВД1 «ШІ», ВД2 «Імерсивні технології») |
-| [`templates/puet_rpnd_template.typ`](templates/puet_rpnd_template.typ) | Шаблон верстки РПНД (Pandoc → Typst) |
-| [`scripts/check_matrix.py`](scripts/check_matrix.py) | Валідація кредитів, годин, матриці ПРН, пререквізитів, захищених полів |
-| [`scripts/migrate_rpnd.py`](scripts/migrate_rpnd.py) | Конвертація РПНД `.docx` → `syllabus.md` |
-| [`scripts/build_pdf.sh`](scripts/build_pdf.sh) | Генерація офіційних PDF |
-| [`scripts/run_lab_tests.py`](scripts/run_lab_tests.py) | Збірка й автотести лабораторних (pytest, PlatformIO, npm, CMake) |
-| `.github/workflows/` | `curriculum-sync.yml`, `validate-program.yml`, `build-official-pdfs.yml` |
-| [`.github/CODEOWNERS`](.github/CODEOWNERS) | Відповідальність викладачів і гаранта |
+| Шлях | Куди потрапляє в репозиторії ОП | Призначення |
+|---|---|---|
+| `kit/.github/workflows/validate-program.yml` | `.github/workflows/` | Перевірки кожного PR, обов'язковий check `validate` |
+| `kit/.github/workflows/curriculum-sync.yml` | `.github/workflows/` | Агент синхронізації з індустрією, PR у гілці `ai-sync/curriculum-<N>` |
+| `kit/.github/workflows/build-official-pdfs.yml` | `.github/workflows/` | Офіційні PDF після merge у `main` |
+| `kit/.github/prompts/curriculum-sync.md` | `.github/prompts/` | Завдання агенту й формат звіту PR (Що застаріло / Що змінено / Обґрунтування / Верифікація) |
+| `kit/scripts/check_structure.py` | `scripts/` | Порівняння захищених полів з базовою гілкою (поля з розділу «Захищена структура» `CLAUDE.md`) |
+| `kit/scripts/render_pdf_source.py`, `build_pdf.sh` | `scripts/` | `syllabus.md` → Markdown для верстки → PDF |
+| `kit/scripts/run_lab_tests.py` | `scripts/` | Автотести лабораторних |
+| `kit/templates/puet_rpnd_template.typ` | `templates/` | Шаблон РПНД (Typst) |
+| `kit/CLAUDE.curinsync.md` | дописується в `CLAUDE.md` | Сценарії агента (не змінює наявний розділ «Захищена структура») |
+| `kit/AGENTS.md`, `kit/.mcp.json` | корінь (якщо немає) | Інструкції для Codex, MCP-сервери (fetch, GitHub) |
+| `kit/patches/check_matrix-tech-profile.patch` | вручну, з тегом | Необов'язково: `tech_stack` з версіями й `industry_benchmarks` |
+| `examples/ok-09`, `examples/ok-28` | `--with-examples` | Еталонні лабораторні з автотестами (PlatformIO + Unity, pytest) |
 
-## Стан міграції
+`install.sh` не змінює паспорт, матрицю, силабуси й `scripts/check_matrix.py`, а наявні файли прикладів не перезаписує.
 
-- Паспорт ОП, усі компетентності (ІК, ЗК01–08, СК01–19), ПРН01–22 і обидві матриці перенесено з
-  «ОПП_КНР3D перевірено_.docx»; семестри та пререквізити — зі структурно-логічної схеми ОПП.
-- **16 РПНД мігровано повністю** (ОК07, 08, 09, 12, 14, 17, 18, 22, 23, 24, 25, 28, 29, 30, ВД1, ВД2).
-- **21 компонент — заготовки** (`status: stub`) з нормативними даними з ОПП; РПНД для них ще немає у вихідних документах.
-- Розбіжності, знайдені у вихідних документах, — у [docs/MIGRATION_REPORT.md](docs/MIGRATION_REPORT.md).
-
-## Локальна робота
+## Встановлення
 
 ```bash
-pip install -r requirements.txt
-python scripts/check_matrix.py                      # валідація
-python -m pytest -q scripts/tests                   # тести валідатора
-python scripts/run_lab_tests.py                     # автотести лабораторних
-scripts/build_pdf.sh                                # PDF у build/pdf/ (потрібні pandoc ≥ 3.1, typst ≥ 0.12)
-
-# міграція нової РПНД (файл кладемо в raw_docs/, який не потрапляє в git)
-python scripts/migrate_rpnd.py "raw_docs/ОК19 - бази даних.docx" --course-id ОК19
+git clone https://github.com/wasilews2009/CurInSync.git
+cd op-F3-cs_robotics_3d && git switch -c curinsync-install
+../CurInSync/install.sh . --with-examples
+python scripts/check_matrix.py && python scripts/check_structure.py --base-ref main
+git add -A && git commit -m "CurInSync: встановлення [ALLOW-STRUCTURE-CHANGE]"
 ```
 
-Робота з Claude Code локально: відкрийте каталог репозиторію й виконайте `claude` — агент автоматично прочитає `CLAUDE.md`.
+Перше встановлення додає workflows і файли-запобіжники, тому `check_structure.py` його блокує:
+PR встановлення відкриває або схвалює гарант ОП із тегом `[ALLOW-STRUCTURE-CHANGE]`.
+Повний покроковий порядок і налаштування GitHub — у [docs/ORG_SETUP.md](docs/ORG_SETUP.md).
 
-## Зміна нормативних параметрів
+Оновлення набору — та сама команда; вона перезаписує лише файли CurInSync.
 
-Кредити, години, ПРН, компетентності, пререквізити, рівень і шифр спеціальності змінюються **лише** з дозволу гаранта ОП:
-гарант залишає в PR рев’ю (або коментар) із текстом `[ALLOW-STRUCTURE-CHANGE]`, або сам створює PR із цим тегом в описі.
-Без цього `validate-program` блокує злиття.
+## Розробка набору
+
+```bash
+pip install pyyaml pytest platformio
+git clone https://github.com/steamhubpuet/op-F3-cs_robotics_3d.git /tmp/op
+OP_REPO=/tmp/op python -m pytest -q tests
+```
+
+Тести копіюють репозиторій ОП у тимчасовий каталог, встановлюють набір і перевіряють, що дані ОП не змінились,
+валідація проходить, зміни годин / ПРН / пререквізитів / матриці / паспорта / запобіжників блокуються без тегу,
+зміни змісту й `tech_stack` дозволені, приклади лабораторних проходять, PDF збирається (потрібні Pandoc ≥ 3.2 і Typst 0.13).
+Те саме виконує [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+
+## Безпека
+
+- API-ключі — лише в GitHub Actions Secrets або за корпоративним шлюзом (`ANTHROPIC_BASE_URL`, `OPENAI_BASE_URL`).
+- У репозиторій ОП не потрапляють персональні дані студентів (оцінки, ІПН, номери залікових книжок);
+  `raw_docs/` — у `.gitignore`. Телефони й особисті email викладачів також лишаються в `raw_docs/`.
+- `curriculum-sync` запускається лише за розкладом і вручну (`workflow_dispatch`), тому PR агента не запускає агента повторно.

@@ -1,49 +1,77 @@
-# Кроки, які потребують дій адміністратора (етап 1 ТЗ та налаштування GitHub)
+# Що зробити адміністратору й гаранту ОП
 
-Ці дії неможливо виконати автоматично з цього репозиторію — потрібні права власника організації.
+Ці кроки потребують прав власника організації `steamhubpuet` або адміністратора репозиторію
+`op-F3-cs_robotics_3d`, тому виконуються вручну. Порядок важливий: спершу налаштування GitHub (1–3),
+потім PR встановлення (4), далі захист гілки (5) і перший запуск (6).
 
 ## 1. Організація та GitHub Campus Program
-1. Створити або використати організацію (зараз — `steamhubpuet`) і подати заявку на
-   [GitHub Campus Program](https://education.github.com/schools) від імені ПУЕТ.
-2. **Settings → Verified and approved domains**: додати й верифікувати домен `puet.edu.ua` (TXT-запис у DNS університету).
-3. **Settings → Authentication security**: увімкнути *Require two-factor authentication* для всіх учасників.
-4. **Teams**: створити `garanty-op`, `vykladachi`, `steam-lab`, `students`. Права на репозиторій ОП:
-   `garanty-op` — *Maintain*, `vykladachi` і `steam-lab` — *Write*, `students` — *Read*.
 
-## 2. Перенесення вмісту в `steamhubpuet/op-F3-cs_robotics_3d`
-У вас уже є локальний каталог `op-F3-cs_robotics_3d` (клон цільового репозиторію) і `raw_docs/` поруч:
-```bash
-cd op-F3-cs_robotics_3d
-git remote add curinsync https://github.com/wasilews2009/CurInSync.git
-git fetch curinsync main
-git merge --allow-unrelated-histories curinsync/main   # конфлікт можливий лише в README.md
-git push origin main
-```
-`raw_docs/` у `.gitignore`: вихідні .docx можна тримати в `op-F3-cs_robotics_3d/raw_docs/` — у git вони не потраплять.
+1. Подати заявку на [GitHub Campus Program](https://education.github.com/schools) від імені ПУЕТ.
+2. **Organization settings → Verified and approved domains**: додати й верифікувати `puet.edu.ua` (TXT-запис у DNS).
+3. **Authentication security**: увімкнути *Require two-factor authentication*.
+4. **Teams**: `garanty-op` (*Maintain*), `vykladachi` і `steam-lab` (*Write*), `students` (*Read*).
 
-## 3. Секрети та змінні (Settings → Secrets and variables → Actions)
+## 2. Гарант ОП і CODEOWNERS
+
+Гарант за паспортом — Матвієнко Юрій. Тег `[ALLOW-STRUCTURE-CHANGE]` зараховується, лише коли його поставив гарант
+(в описі PR, який відкрив гарант, у коментарі гаранта або в його рев'ю).
+
+- **Settings → Secrets and variables → Actions → Variables**: `GUARANTOR_GITHUB` = GitHub-логін(и) гаранта через кому.
+  Це обов'язково: у `.github/CODEOWNERS` зараз вказано `@steamhubpuet`, а це обліковий запис організації,
+  від імені якого ніхто не пише коментарів, тож без змінної дозвіл не спрацює.
+- У `.github/CODEOWNERS` замінити `@steamhubpuet` на логіни викладачів (у коментарях поруч — укладачі РПНД)
+  або на команди `@steamhubpuet/vykladachi`, `@steamhubpuet/garanty-op`. Учасники мають мати доступ *Write*.
+
+## 3. Секрети та змінні Actions
+
 | Назва | Тип | Призначення |
 |---|---|---|
 | `ANTHROPIC_API_KEY` | secret | ключ Claude API або ключ університетського шлюзу LiteLLM з лімітом витрат |
-| `OPENAI_API_KEY` | secret | (необов’язково) для агента Codex CLI |
-| `CURINSYNC_PR_TOKEN` | secret | токен GitHub App або fine-grained PAT (Contents + Pull requests: write). Потрібен, щоб PR агента запускав `validate-program` |
+| `OPENAI_API_KEY` | secret | необов'язково, для агента Codex CLI |
+| `CURINSYNC_PR_TOKEN` | secret | fine-grained PAT або токен GitHub App (Contents + Pull requests: write). Без нього PR агента не запускає `validate-program` |
+| `GUARANTOR_GITHUB` | variable | логін(и) гаранта (див. крок 2) |
 | `ANTHROPIC_BASE_URL` / `OPENAI_BASE_URL` | variable | адреса корпоративного API-шлюзу |
-| `CURINSYNC_MODEL` | variable | (необов’язково) модель агента |
+| `CURINSYNC_MODEL` | variable | необов'язково, модель агента |
 | `CURINSYNC_PUBLISH_RELEASE` | variable | `false`, щоб не створювати GitHub Release з PDF |
 
-Також: **Settings → Actions → General → Workflow permissions** — дозволити *Allow GitHub Actions to create and approve pull requests*.
+**Settings → Actions → General → Workflow permissions**: *Read and write* і
+*Allow GitHub Actions to create and approve pull requests*.
 
-## 4. Захист гілки `main` (Settings → Rules → Rulesets або Branches)
-- *Require a pull request before merging*, мінімум 1 схвалення;
-- *Require review from Code Owners*;
+## 4. PR встановлення CurInSync
+
+У локальному каталозі `op-F3-cs_robotics_3d` (поруч із ним — клон CurInSync; `raw_docs/` уже в `.gitignore`):
+
+```bash
+cd op-F3-cs_robotics_3d
+git pull
+git switch -c curinsync-install
+../CurInSync/install.sh . --with-examples
+pip install pyyaml
+python scripts/check_matrix.py            # має бути «Помилок: 0», 29 попереджень як і до встановлення
+git add -A
+git commit -m "CurInSync: встановлення workflows і запобіжників [ALLOW-STRUCTURE-CHANGE]"
+git push -u origin curinsync-install
+```
+
+Відкрийте PR у `main`. Гарант пише `[ALLOW-STRUCTURE-CHANGE]` в описі PR: встановлення додає нові workflows
+і доповнює `CLAUDE.md`, а це файли-запобіжники. Якщо тег з'явився в коментарі вже після запуску перевірки,
+перезапустіть її (*Re-run jobs*) або відредагуйте опис PR. Після зеленого `validate` — merge.
+
+## 5. Захист гілки `main` (Settings → Rules → Rulesets)
+
+- *Require a pull request before merging*, щонайменше 1 схвалення, *Require review from Code Owners*;
 - *Require status checks to pass*: `validate`;
-- *Do not allow bypassing* / заборонити force-push і видалення.
+- заборонити force-push і видалення гілки, без обходу правил.
 
-## 5. CODEOWNERS
-Замінити в `.github/CODEOWNERS` логін `@wasilews2009` на GitHub-логіни відповідальних викладачів (поруч у коментарях —
-укладачі з РПНД) або на команду `@steamhubpuet/vykladachi`; для кореневих файлів — `@steamhubpuet/garanty-op`.
-У `program_passport.yaml` → `guarantor` вказати ПІБ і GitHub-логін(и) гаранта ОП (поле `github` може бути списком).
+## 6. Перший запуск
 
-## 6. Перший запуск (етап 3–4)
-**Actions → curriculum-sync → Run workflow** (можна задати `custom_focus`). Після злиття PR у `main`
-`build-official-pdfs` збере PDF; їх видно в артефактах запуску та в розділі *Releases*.
+**Actions → curriculum-sync → Run workflow** (можна задати `custom_focus`, наприклад «ОК 09, ОК 24: версії ESP-IDF і MQTT»).
+Агент відкриє PR `ai-sync/curriculum-<N>` зі звітом. Після merge `build-official-pdfs` збере PDF РПНД
+(артефакт запуску й розділ *Releases*). Далі запуск відбувається автоматично 1-го числа щомісяця о 06:00 UTC.
+
+## 7. Рішення, які чекають на гаранта
+
+- Відкриті питання в `MIGRATION_NOTES.md` (N-01 кредити ОК 21; пререквізити, що не передують семестру; форми контролю).
+- Чи вмикати розширений технологічний профіль: `kit/patches/check_matrix-tech-profile.patch` дозволяє
+  `tech_stack` з версіями (`{name, version, role, eol, source}`) і поле `industry_benchmarks`.
+  Це зміна `scripts/check_matrix.py`, тобто захищена; застосовується `git apply` у PR з тегом.
