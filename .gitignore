@@ -1,0 +1,32 @@
+# Вихідні робочі документи первинної міграції (можуть містити персональні дані) — ніколи не комітити
+raw_docs/
+
+# Артефакти збірки
+build/
+*.pdf
+!templates/**/*.pdf
+
+# Python / інструменти
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# PlatformIO, Node, CMake у лабораторних роботах
+.pio/
+node_modules/
+**/labs/**/build/
+cmake-build-*/
+
+# Тимчасові файли Office та ОС
+~$*
+~WRL*.tmp
+*.tmp
+.DS_Store
+Thumbs.db
+
+# Локальні налаштування агентів і секрети
+.env
+.env.*
+.claude/settings.local.json

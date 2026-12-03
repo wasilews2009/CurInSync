@@ -1,0 +1,49 @@
+# Тести набору CurInSync на актуальному репозиторії ОП F3.
+name: ci
+
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 5 * * 1"   # щопонеділка: чи сумісний набір із поточним станом репозиторію ОП
+
+permissions:
+  contents: read
+
+env:
+  PANDOC_VERSION: "3.6.4"
+  TYPST_VERSION: "0.13.1"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Репозиторій ОП
+        uses: actions/checkout@v4
+        with:
+          repository: steamhubpuet/op-F3-cs_robotics_3d
+          path: op
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Інструменти
+        run: |
+          pip install pyyaml pytest platformio
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-liberation fonts-dejavu-core
+          curl -sSL -o /tmp/pandoc.deb "https://github.com/jgm/pandoc/releases/download/${PANDOC_VERSION}/pandoc-${PANDOC_VERSION}-1-amd64.deb"
+          sudo dpkg -i /tmp/pandoc.deb
+          curl -sSL "https://github.com/typst/typst/releases/download/v${TYPST_VERSION}/typst-x86_64-unknown-linux-musl.tar.xz" | tar xJ -C /tmp
+          sudo install /tmp/typst-x86_64-unknown-linux-musl/typst /usr/local/bin/typst
+
+      - name: Тести набору
+        env:
+          OP_REPO: ${{ github.workspace }}/op
+        run: python -m pytest -v tests
