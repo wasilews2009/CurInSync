@@ -70,8 +70,10 @@ def test_hours_change_blocked(repo):
 
 def test_prn_and_prerequisite_change_blocked(repo):
     p = syllabus(repo, "ok-09")
-    t = p.read_text(encoding="utf-8").replace("prerequisites: [OK-27, ", "prerequisites: [")
-    p.write_text(t, encoding="utf-8")
+    t = p.read_text(encoding="utf-8")
+    t2 = re.sub(r"^prerequisites: \[[^,\]]+(, )?", "prerequisites: [", t, count=1, flags=re.M)
+    assert t2 != t
+    p.write_text(t2, encoding="utf-8")
     r = check(repo)
     assert r.returncode == 1 and "prerequisites" in r.stdout
 
@@ -110,3 +112,15 @@ def test_pdf_build(repo):
     r = sh(repo, "bash", "scripts/build_pdf.sh", syllabus(repo, "ok-09").as_posix(), check=False)
     assert r.returncode == 0, r.stdout + r.stderr
     assert list((repo / "build/pdf").glob("ok-09-*.pdf"))
+
+
+def test_html_report(repo):
+    """Звіт будується для поточного стану й показує зміну дисципліни відносно тегу."""
+    sh(repo, "git", "tag", "-f", "pdf-1")
+    f = syllabus(repo, "ok-09")
+    f.write_text(f.read_text(encoding="utf-8").replace("## Мета та завдання", "## Мета та завдання\n\nНовий абзац звіту.", 1), encoding="utf-8")
+    sh(repo, "git", "commit", "-qam", "зміна змісту")
+    sh(repo, sys.executable, "scripts/build_report.py", "--out", "build/report", "--current-tag", "pdf-99")
+    page = (repo / "build/report/pdf-99.html").read_text(encoding="utf-8")
+    assert "OK-09" in page and "Новий абзац звіту." in page
+    assert (repo / "build/report/index.html").exists()
