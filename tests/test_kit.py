@@ -32,7 +32,7 @@ def repo(tmp_path):
     sh(dst, "git", "checkout", "-q", "-B", "main")
     sh(dst, str(KIT / "install.sh"), ".", "--with-examples")
     sh(dst, "git", "add", "-A")
-    sh(dst, "git", "commit", "-qm", "install CurInSync")
+    sh(dst, "git", "commit", "-q", "--allow-empty", "-m", "install CurInSync")  # набір може бути вже встановлено
     return dst
 
 
@@ -60,8 +60,10 @@ def test_install_does_not_touch_data(repo):
 def test_hours_change_blocked(repo):
     p = syllabus(repo, "ok-09")
     t = p.read_text(encoding="utf-8")
-    t = re.sub(r"  lectures: 20\n  practicals: 40", "  lectures: 24\n  practicals: 36", t)
-    p.write_text(t, encoding="utf-8")
+    m = re.search(r"  lectures: (\d+)\n  practicals: (\d+)", t)
+    assert m and int(m[2]) >= 4  # від конкретних годин ОП тест не залежить
+    t2 = t.replace(m[0], f"  lectures: {int(m[1]) + 4}\n  practicals: {int(m[2]) - 4}", 1)
+    p.write_text(t2, encoding="utf-8")
     assert sh(repo, sys.executable, "scripts/check_matrix.py", check=False).returncode == 0  # баланс збережено
     r = check(repo)
     assert r.returncode == 1 and "hours" in r.stdout
