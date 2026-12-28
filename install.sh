@@ -20,7 +20,7 @@ for f in curriculum-sync.yml validate-program.yml build-official-pdfs.yml; do co
 copy .github/prompts/curriculum-sync.md .github/prompts/curriculum-sync.md
 [[ -f "$DEST/.github/pull_request_template.md" ]] || copy .github/pull_request_template.md .github/pull_request_template.md
 copy templates/puet_rpnd_template.typ templates/puet_rpnd_template.typ
-for f in curinsync_common.py check_structure.py render_pdf_source.py build_pdf.sh run_lab_tests.py; do
+for f in curinsync_common.py check_structure.py render_pdf_source.py build_pdf.sh run_lab_tests.py build_report.py; do
   copy "scripts/$f" "scripts/$f"; chmod +x "$DEST/scripts/$f"
 done
 [[ -f "$DEST/.mcp.json" ]] || copy .mcp.json .mcp.json
